@@ -7,19 +7,19 @@ Requirements: [1_interrogate.md](1_interrogate.md) · Design: [2_system-design/d
 Status: approved
 Order: M1 (sim + hardware bring-up foundation, sim first while arm is in transit) -> M2 (first end-to-end path: dataset -> ACT -> 30 Hz runtime + logged metric) -> M3 -> M4
 
-### M1: Arm ready & sim-verified · build · todo
+### M1: Arm ready & sim-verified · build · in progress
 
 - **Goal:** Have a reproducible Python environment, shared SO-101 config/unit helpers, verified MuJoCo `robotstudio_so101` simulation, and (once the arm arrives) a calibrated real SO-101 verified against MuJoCo plus a 5-second hardware pre-flight check.
 - **Delivers:** Working `uv` repo (`lerobot` and `mujoco` pinned), shared `sim-and-robot` config (`use_degrees=True`, `deg <-> rad` + per-joint zero-offset/sign map, LeRobot `max_relative_target`), calibrated real SO-101 verified against MuJoCo on held-out poses, and 5-second motors + camera pre-flight check.
 - **Covers:** Feature 1 (and clean-clone setup docs for Feature 7) in `1_interrogate.md`.
 - **Touches:** `sim-and-robot` in `2_system-design/design.md` (`D1`, `D3`).
-- **Learn before:** `5.1 · Simulators` (`pending`) and `1.1 · Describing a robot` (`pending`) in private `index.md`, including MuJoCo tutorial and private ETH HW2 exercises 1 & 2 (rigid transforms, damped least-squares Jacobian IK, closed-loop PID; solutions stay strictly in the private study repo).
+- **Learn before:** `5.1 · Simulators` (`passed`) and `1.1 · Describing a robot` (`passed`) in private `index.md`, including MuJoCo tutorial and private ETH HW2 exercises 1 & 2 (rigid transforms, damped least-squares Jacobian IK, closed-loop PID; solutions stay strictly in the private study repo).
 - **Plan decisions:** Start with `I1` and `I2` in simulation while the SO-101 is in transit, and separate `I3` (arm calibration + sim-vs-real check) from `I4` (motors + camera pre-flight) so a missing camera on delivery never blocks arm bring-up.
 - **Depends on:** none.
 - **Size:** M.
 - **Open questions:** Exact `lerobot` version to pin (`I1`); camera count included in SO-101 delivery (`I4`); empirical zero-offset/sign map and real teleop step deltas (`I3`).
 
-#### I1: Bootstrap repo & MuJoCo `robotstudio_so101` smoke test · pending · [spec](specs/I1-repo-mujoco-bootstrap.md)
+#### I1: Bootstrap repo & MuJoCo `robotstudio_so101` smoke test · done · [spec](specs/I1-repo-mujoco-bootstrap.md)
 - **What:** Initialize the `robonurse` Python project with `uv`, pin `lerobot` and `mujoco` in the lockfile, document the quickstart in the README, and add a minimal script that loads the official `robotstudio_so101` model (Apache-2.0, MuJoCo Menagerie) and steps simulation cleanly without hardware attached.
 - **Why:** Establishes the reproducible environment and verifies the exact SO-101 simulation model today without waiting on shipping.
 - **Depends on:** none.

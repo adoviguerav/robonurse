@@ -1,0 +1,18 @@
+[project]
+name = "robonurse"
+version = "0.1.0"
+description = "Tabletop SO-101 medical-supply robot arm: MuJoCo verification, ACT vs SmolVLA evaluation, and 30 Hz Mac M5 runtime."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "lerobot==0.7.1",
+    "mujoco==4.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
