@@ -1,0 +1,45 @@
+# AGENTS.md
+
+Repository engineering conventions for `robonurse`.
+
+## Project Documents
+
+- Requirements: `docs/1_interrogate.md`
+- System design: `docs/2_system-design/design.md` (`D1-D5`)
+- Build plan: `docs/3_build-plan.md` (`M1-M4`, `I1-I13`)
+- Issue specs: `docs/specs/`
+
+## Workflow
+
+- Build strictly issue by issue (`I2`, `I3`, `I4`, ...).
+- Per-issue flow:
+  1. Explain why the issue exists, proposed folder/file structure, and open design decisions.
+  2. Write `docs/specs/<issue>.md`.
+  3. Wait for explicit user approval before creating or editing code.
+  4. Implement cleanly, verify with real commands, and review diffs.
+  5. Commit with a verified, scoped Conventional Commit.
+
+## Code Conventions
+
+- All code identifiers (modules, classes, functions, variables, fields) are in English.
+- Make important library defaults explicit when they affect physics, control, units, or safety (for example, MuJoCo `data.ctrl` initialization or XML `timestep`). Add a short, concise engineering comment noting why the line is explicit.
+- Keep comments concise and production-grade (explain *why* or non-obvious invariants, never tutorial clutter).
+- Never commit private coursework, local scratch files, or credentials.
+
+## Verification
+
+- Run tests with `uv run pytest -v`.
+- Run relevant scripts via `uv run python scripts/<script>.py`.
+- Nothing is marked done without command output evidence.
+
+## Git & Commit Discipline
+
+- Commit directly to `main` for standard issue work (use a short-lived branch only for risky throwaway experiments).
+- Use Conventional Commits: `feat(I2): ...`, `fix(I2): ...`, `docs(I2): ...`, `test(I2): ...`, `chore: ...`.
+- Keep commits atomic and scoped to one logical change. No WIP commits or unrelated file edits.
+- Subject line: imperative mood, <= 72 characters. Add a short body explaining *why* and what was verified when non-trivial.
+- Pre-commit gate (required before every commit):
+  1. Run `uv run pytest -v` (and any relevant verification script).
+  2. Run `git status` and `git diff --stat` to confirm only intended files are included.
+  3. Confirm the proposed commit message with the user before running `git commit`.
+- Tag completed milestones (for example, `m1-arm-ready`, `m2-act-baseline`).
