@@ -1,0 +1,79 @@
+# I2: Shared SO-101 config, unit/offset helper & MuJoCo pose check
+Plan: [docs/3_build-plan.md](../3_build-plan.md) · Status: done
+
+- **Flow:**
+  ```text
+  [Part A · Shared real+sim] goal_pos + present_pos (arm deg, gripper [0, 100])
+    -> clamp_goal_position() via lerobot.ensure_safe_goal_position (±10 deg arm, ±15% gripper)
+    -> safe_goal_pos (arm deg, gripper [0, 100])
+  [Part B · Sim-only bridge] safe_goal_pos
+    -> lerobot_to_mujoco_rad() (radians(sign * deg + offset_deg) + linear gripper -> rad)
+    -> validate_mujoco_targets(tol=0.0) -> MuJoCo data.ctrl + 300 x mj_step (dt=0.005 s)
+    -> data.qpos -> validate_mujoco_targets(tol=1e-3) -> mujoco_rad_to_lerobot() -> verify round-trip (<0.01 deg) & PD tracking
+  ```
+- **Files:**
+  - `pyproject.toml` *(updated)*: add `[build-system]` using `uv_build>=0.8.0,<0.12.0` so `src/robonurse/` installs as an editable package, and add `pydantic>=2.0` for strict schema validation and JSON serialization.
+  - `src/robonurse/__init__.py` *(new)*: package marker exporting `so101_config` and `sim_bridge`.
+  - `src/robonurse/so101_config.py` *(new)*: shared robot contract and safety clamping (real + sim):
+    - `USE_DEGREES: bool = True`
+    - `ARM_JOINT_NAMES: tuple[str, ...] = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll")`
+    - `GRIPPER_JOINT_NAME: str = "gripper"`
+    - `JOINT_NAMES: tuple[str, ...] = (*ARM_JOINT_NAMES, GRIPPER_JOINT_NAME)`
+    - `PROVISIONAL_MAX_RELATIVE_TARGET: dict[str, float]` (`10.0` deg/step for each arm joint, `15.0` units/step for `[0, 100]` gripper)
+    - `validate_joint_mapping(values: Mapping[str, float], name: str) -> dict[str, float]`
+    - `clamp_goal_position(goal_pos: Mapping[str, float], present_pos: Mapping[str, float], max_relative_target: float | Mapping[str, float] = PROVISIONAL_MAX_RELATIVE_TARGET) -> dict[str, float]`
+  - `src/robonurse/sim_bridge.py` *(new)*: simulation-only MuJoCo unit & calibration bridge:
+    - `MUJOCO_CTRL_LIMITS_RAD: dict[str, tuple[float, float]]` (exact `ctrlrange` values from `assets/robotstudio_so101/so101.xml`)
+    - `JointSimCalibration(sign: int = 1, offset_deg: float = 0.0)`
+    - `SimCalibrationMap(arm: dict[str, JointSimCalibration], gripper_min_rad: float, gripper_max_rad: float)` and `DEFAULT_SIM_CALIBRATION`
+    - `lerobot_to_mujoco_rad(pose_lerobot: Mapping[str, float], calibration: SimCalibrationMap = DEFAULT_SIM_CALIBRATION) -> dict[str, float]`
+    - `mujoco_rad_to_lerobot(q_rad: Mapping[str, float], calibration: SimCalibrationMap = DEFAULT_SIM_CALIBRATION) -> dict[str, float]`
+    - `validate_mujoco_targets(q_rad: Mapping[str, float], limits_rad: Mapping[str, tuple[float, float]] = MUJOCO_CTRL_LIMITS_RAD, tolerance_rad: float = 0.0) -> None`
+    - `ordered_vector(values: Mapping[str, float]) -> list[float]`
+  - `scripts/sim_pose_check.py` *(new)*: `PoseCheckSummary`, `run_pose_check(scene_path: Path = DEFAULT_SCENE_PATH, calibration: SimCalibrationMap = DEFAULT_SIM_CALIBRATION, settle_steps: int = 300) -> PoseCheckSummary`, `main() -> None`.
+  - `tests/test_so101_config.py` *(new)*: unit and MuJoCo integration tests for `so101_config` and `sim_pose_check`.
+- **Reuse:**
+  - `lerobot.robots.utils.ensure_safe_goal_position` (`lerobot==0.7.1`) for per-step safety clamping.
+  - `mujoco==4.2.0` (`MjModel.from_xml_path`, `MjData`, `mj_forward`, `mj_step`, `mj_id2name`).
+  - `assets/robotstudio_so101/scene.xml` and `so101.xml` (lines 254-260, vendored in `I1`).
+- **Behaviors:**
+  - `clamp_goal_position(goal_pos, present_pos, max_relative_target)` validates all 6 joint keys are present and finite, delegates to `ensure_safe_goal_position`, and returns per-joint clamped goals; raises `ValueError` on missing/extra keys or non-finite values.
+  - `lerobot_to_mujoco_rad(pose_lerobot, calibration)` maps arm joints via `radians(sign * real_deg + offset_deg)` and gripper linearly from `[0.0, 100.0]` to `[gripper_min_rad, gripper_max_rad]`; raises `ValueError` if keys mismatch, values are non-finite, or gripper is outside `[0.0, 100.0]`.
+  - `mujoco_rad_to_lerobot(q_rad, calibration)` inverts both formulas (`sign * (degrees(sim_rad) - offset_deg)` for arm joints, linear inverse for gripper).
+  - `validate_mujoco_targets(q_rad, limits_rad, tolerance_rad=0.0)` raises `ValueError` if any joint lies outside `[low - tolerance_rad, high + tolerance_rad]`.
+  - `run_pose_check(scene_path, calibration, settle_steps=300)` loads `scene_path` (raising `FileNotFoundError` if missing), explicitly initializes `data.qpos[:] = 0.0` and `data.ctrl[:] = 0.0` with `mj_forward`, asserts `so101.xml` joint order matches `JOINT_NAMES`, commands 3 safe test poses (`home_zero_closed`, `reach_ready_half_open`, `pan_left_open`) with strict `tolerance_rad=0.0` on targets and `tolerance_rad=1e-3` on settled `qpos`, checks `isfinite` on every step, measures max `deg -> rad -> deg` round-trip error and PD tracking error, and runs an unsafe jump (`shoulder_lift: 0 -> 90 deg`) through `clamp_goal_position` + 50 MuJoCo steps.
+- **Tests:**
+  - *XML contract:* `USE_DEGREES is True`, `JOINT_NAMES` matches `so101.xml` actuator order, and `MUJOCO_CTRL_LIMITS_RAD` matches `model.actuator_ctrlrange` within `1e-5` rad.
+  - *Round-trip with sign & offset:* `lerobot_to_mujoco_rad` -> `mujoco_rad_to_lerobot` with mixed `sign=-1`/`+1` and non-zero `offset_deg` recovers all 5 arm joints within `< 0.01 deg` and gripper within `< 0.01` units.
+  - *Edge cases (invalid inputs):* out-of-range radians fail `validate_mujoco_targets`; gripper outside `[0, 100]`, missing joint keys, or `NaN` fail `lerobot_to_mujoco_rad`.
+  - *Safety clamp:* `clamp_goal_position` caps `shoulder_lift: 0 -> 90`, `elbow_flex: 0 -> -45`, `gripper: 0 -> 80` to `+10.0`, `-10.0`, `+15.0`.
+  - *Success test (end-to-end MuJoCo):* `run_pose_check(DEFAULT_SCENE_PATH, settle_steps=300)` checks 3 poses cleanly with `max_roundtrip_error_deg < 0.01`, `max_tracking_error_deg < 2.0`, and `clamped_unsafe_lift_deg == 10.0`.
+- **Checks:**
+  - `uv sync`
+  - `uv run python scripts/sim_pose_check.py`
+  - `uv run pytest -v`
+- **Out:** Connecting to physical servos, measuring real teleop deltas (`I3`), fitting empirical real-vs-sim sign/offset values (`I3`), camera pre-flight (`I4`), or policy training.
+- **Decisions:**
+  - `src/robonurse/` layout with `uv_build` (*user: 1A*).
+  - Per-joint dict for provisional `max_relative_target` (`10.0` deg/step arm, `15.0` %/step gripper) so degree and percent units stay explicit (*user: 2A*).
+  - Linear gripper mapping `[0, 100] <-> [-0.17453, 1.74533]` rad in `I2` (*user: 3A*).
+  - Strict `tolerance_rad=0.0` on commanded `data.ctrl` and `tolerance_rad=1e-3` rad (~0.06 deg) on settled `data.qpos` to account for MuJoCo's soft constraint solver at hard `ctrlrange` edges (*rule: verified physics behavior*).
+  - Use `pydantic>=2.0` (`strict=True, extra="forbid", frozen=True`) for joint/calibration models and split shared robot config (`so101_config.py`) from the simulation-only bridge (`sim_bridge.py`) (*user*).
+  - Leave `mujoco_rad_to_lerobot` gripper output unclamped so raw physical soft-limit overshoot (e.g., `-0.00017%` at `gripper=0.0%`) stays visible for debugging; callers re-sending commands clamp explicitly (*user: Option A*).
+- **Kind:** mechanical.
+- **Learning:** `review` (2 critical code-review questions on `lerobot_to_mujoco_rad` / `mujoco_rad_to_lerobot`, joint ordering, and safety clamping before commit).
+- **To decide:**
+- **Evidence:**
+  - Verified on macOS Apple Silicon (`CPython 3.12.12`, `uv`, `pydantic==2.14.4`, `mujoco==4.2.0`, `lerobot==0.7.1`):
+    - `uv run python scripts/sim_pose_check.py` -> `Checked 3 poses on assets/robotstudio_so101/scene.xml. Max round-trip error: 3.552714e-15 deg | Max settled tracking error: 0.0329 deg | Clamped unsafe shoulder_lift (0 -> 90 deg): 10.00 deg`.
+    - `uv run pytest -v` -> `8 passed in 0.49s`.
+  - Review (`pro` cold read-only): 10 findings, 8 real, 1 dismissed, 1 `needs decision`:
+    - `so101_config.py:175` (float endpoint `+1.39e-17` at `100.0%`): fixed test-first at `so101_config.py:175-184`.
+    - `sim_pose_check.py:153,157` (stale `qvel` + `present_pos`/`qpos` mismatch on gripper & offsets): fixed via `mj_resetData` + initializing `qpos`/`ctrl` from `lerobot_to_mujoco_rad(present_pos, calibration)` at `sim_pose_check.py:165-172`.
+    - `sim_pose_check.py:67` (missing `actuator_ctrlrange` check in `_verify_xml_contract`): fixed at `sim_pose_check.py:88-98`.
+    - `so101_config.py:205,218` (`bool` `tolerance_rad` and `NaN`/unordered `limits_rad`): fixed test-first at `so101_config.py:210-232`.
+    - `so101_config.py:121` (`JointSimCalibration.sign` accepting `bool`/`float`): fixed test-first at `so101_config.py:122-123`.
+    - `so101_config.py:51` (`_validate_joint_mapping` coercing string numbers): fixed test-first with `numbers.Real` at `so101_config.py:52-55`.
+    - `tests/test_so101_config.py:58` (round-trip test without explicit forward `q_rad` assertions): fixed at `tests/test_so101_config.py:58-65`.
+    - `scripts/sim_pose_check.py:127` (algebraic round-trip on `target_rad` vs PD tracking on `reached_rad`): dismissed; keeping algebraic round-trip separate from PD droop (`0.03 deg`) is intentional.
+    - `so101_config.py:193` (gripper `-0.00017%` boundary overshoot on re-encoding): sent to `To decide`.

@@ -28,7 +28,7 @@ Order: M1 (sim + hardware bring-up foundation, sim first while arm is in transit
   - `lerobot` and `mujoco` versions are pinned in the lockfile, and zero private course files exist in `robonurse`.
 - **Out:** Real SO-101 USB drivers, leader-follower calibration, or policy training.
 
-#### I2: Shared SO-101 config, unit/offset helper & MuJoCo pose check · pending · [spec](specs/I2-so101-config-sim-pose-check.md)
+#### I2: Shared SO-101 config, unit/offset helper & MuJoCo pose check · ✅ · [spec](specs/I2-so101-config-sim-pose-check.md)
 - **What:** Create the single shared `sim-and-robot` configuration module pinning `D1` (`use_degrees=True` for the 5 arm joints, `[0, 100]` for the gripper), the sim-only `deg <-> rad` + per-joint zero-offset/sign converter, and a provisional LeRobot `max_relative_target` config. Add a script that commands safe test poses in MuJoCo and checks joint limits and conversion accuracy.
 - **Why:** Prevents silent unit/calibration mismatches (`Risk 2`) and establishes the shared robot config before powering real servos or recording datasets.
 - **Depends on:** `I1`.

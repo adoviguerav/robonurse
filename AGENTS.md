@@ -23,7 +23,9 @@ Repository engineering conventions for `robonurse`.
 
 - All code identifiers (modules, classes, functions, variables, fields) are in English.
 - Make important library defaults explicit when they affect physics, control, units, or safety (for example, MuJoCo `data.ctrl` initialization or XML `timestep`). Add a short, concise engineering comment noting why the line is explicit.
-- Keep comments concise and production-grade (explain *why* or non-obvious invariants, never tutorial clutter).
+- Keep comments concise and production-grade (explain *why* or non-obvious invariants, never tutorial clutter or giant `# ===` section banners).
+- Prefer `pydantic` v2 (`BaseModel`, `strict=True`) for structured configs, schemas, and JSON I/O, and `pathlib.Path` over `os.path`.
+- Never reference internal doc, issue, or chat IDs (`D1`, `I2`, `I3`, `Part A`, `cold review`) in code comments, docstrings, or test names; code must be completely self-explanatory to any engineer reading it on GitHub.
 - Never commit private coursework, local scratch files, or credentials.
 
 ## Verification
