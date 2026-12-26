@@ -7,13 +7,13 @@ Requirements: [1_interrogate.md](1_interrogate.md) · Design: [2_system-design/d
 Status: approved
 Order: M1 (sim + hardware bring-up foundation, sim first while arm is in transit) -> M2 (first end-to-end path: dataset -> ACT -> 30 Hz runtime + logged metric) -> M3 -> M4
 
-### M1: Arm ready & sim-verified · build · in progress
+### M1: Arm ready & sim-verified · build · done
 
 - **Goal:** Have a reproducible Python environment, shared SO-101 config/unit helpers, verified MuJoCo `robotstudio_so101` simulation, and (once the arm arrives) a calibrated real SO-101 verified against MuJoCo plus a 5-second hardware pre-flight check.
 - **Delivers:** Working `uv` repo (`lerobot` and `mujoco` pinned), shared `sim-and-robot` config (`use_degrees=True`, `deg <-> rad` + per-joint zero-offset/sign map, LeRobot `max_relative_target`), calibrated real SO-101 verified against MuJoCo on held-out poses, and 5-second motors + camera pre-flight check.
 - **Covers:** Feature 1 (and clean-clone setup docs for Feature 7) in `1_interrogate.md`.
 - **Touches:** `sim-and-robot` in `2_system-design/design.md` (`D1`, `D3`).
-- **Learn before:** `5.1 · Simulators` (`passed`) and `1.1 · Describing a robot` (`passed`) in private `index.md`, including MuJoCo tutorial and private ETH HW2 exercises 1 & 2 (rigid transforms, damped least-squares Jacobian IK, closed-loop PID; solutions stay strictly in the private study repo).
+- **Learn before:** `5.1 · Simulators` (`passed`), `1.1 · Describing a robot` (`passed`), and `5.0 · Hardware bring-up & safety` (`pending`) in private `index.md`, including MuJoCo tutorial and private ETH HW2 exercises 1 & 2 (rigid transforms, damped least-squares Jacobian IK, closed-loop PID; solutions stay strictly in the private study repo).
 - **Plan decisions:** Start with `I1` and `I2` in simulation while the SO-101 is in transit, and separate `I3` (arm calibration + sim-vs-real check) from `I4` (motors + camera pre-flight) so a missing camera on delivery never blocks arm bring-up.
 - **Depends on:** none.
 - **Size:** M.
@@ -37,19 +37,27 @@ Order: M1 (sim + hardware bring-up foundation, sim first while arm is in transit
   - Provisional `max_relative_target` config clamps an unsafe jump cleanly in simulation (final value set from real teleop deltas in `I3`).
 - **Out:** Connecting to physical servos, measuring real teleop deltas, or recording datasets.
 
-#### I3: Real SO-101 bring-up, calibration & sim-vs-real angle check · pending · [spec](specs/I3-real-so101-bringup-sim-check.md)
-- **What:** Inspect the delivered SO-101 kit (power supply voltage, unique motor IDs), calibrate leader and follower arms with LeRobot (`use_degrees=True`), measure manual teleop per-step joint deltas to finalize LeRobot's `max_relative_target`, fit the per-joint zero-offset/sign map on calibration poses, and verify physical vs simulated `robotstudio_so101` joint angles on separate held-out poses.
-- **Why:** Proves the physical SO-101 moves safely from Python on Mac M5 and validates the sim-vs-real kinematic match without circular testing or camera dependency.
+#### I3a: Real SO-101 bring-up, LeRobot calibration & teleop safety · ✅ · [spec](specs/I3a-real-so101-bringup-safety.md)
+- **What:** Install `lerobot[feetech]`, inspect the delivered SO-101 kit (power supply voltage, USB ports, unique motor IDs), calibrate leader and follower arms with LeRobot (`use_degrees=True`, `homing_offset` + mechanical stops), measure real manual teleop per-step deltas to write `configs/so101_safety.json`, and verify that clamping blocks a deliberate unsafe jump on the real follower.
+- **Why:** Isolates the `Hardware <-> LeRobot` boundary so the physical SO-101 is alive, calibrated in physical degrees, and safety-clamped before introducing MuJoCo alignment.
 - **Depends on:** `I2` (and physical SO-101 delivery).
 - **Acceptance:**
-  - On 3 held-out test poses not used to fit the offset/sign map, real SO-101 arm angles match simulated `robotstudio_so101` within **< 3 deg** per joint.
-  - Final `max_relative_target` is recorded from measured manual teleop deltas (slightly above normal motion) and blocks a deliberate unsafe jump.
-- **Out:** Camera setup/pre-flight (`I4`), teleop dataset recording, or policy training.
+  - Leader and follower arms are calibrated via `lerobot-calibrate` (`use_degrees=True`) and move smoothly under manual teleop.
+  - `configs/so101_safety.json` is recorded from measured manual teleop deltas (slightly above normal motion) and blocks a deliberate unsafe jump on the real follower.
+- **Out:** MuJoCo sim-vs-real alignment (`I3b`), camera setup/pre-flight (`I4`), dataset recording, or policy training.
 
-#### I4: 5-second macOS hardware pre-flight check (motors + camera) · pending · [spec](specs/I4-hardware-preflight-check.md)
+#### I3b: Sim-vs-real calibration & held-out angle check · ✅ · [spec](specs/I3b-sim-real-calibration-check.md)
+- **What:** Fit the per-joint `sign` and `offset_deg` map between the calibrated real SO-101 and MuJoCo `robotstudio_so101` on calibration poses (`>= 15 deg` span per joint), save `configs/so101_sim_calibration.json`, and verify physical vs simulated joint angles on 3 disjoint held-out poses.
+- **Why:** Isolates the `LeRobot <-> MuJoCo` boundary and validates the sim-vs-real kinematic match without circular testing or camera dependency.
+- **Depends on:** `I3a`.
+- **Acceptance:**
+  - On 3 held-out test poses disjoint from the calibration poses, real SO-101 arm angles match simulated `robotstudio_so101` within **< 3 deg** per joint across all 5 arm joints.
+- **Out:** Physical motor setup or teleop safety measurement (`I3a`), camera pre-flight (`I4`), dataset recording, or policy training.
+
+#### I4: 5-second macOS hardware pre-flight check (motors + camera) · ✅ · [spec](specs/I4-hardware-preflight-check.md)
 - **What:** Add a fast pre-flight script for macOS that verifies stable USB serial connection, confirms all 6 servo IDs (5 arm joints + gripper) respond with readable positions, and opens the configured USB camera(s) at 30 fps with a quick visual preview (`Risk 3`).
 - **Why:** Catches macOS port/camera swaps or dead servos in 5 seconds before wasting hours recording misaligned demos or invalid eval runs.
-- **Depends on:** `I3` (and camera availability).
+- **Depends on:** `I3a` (and camera availability).
 - **Acceptance:**
   - Script verifies all 6 servo IDs respond with readable positions and confirms camera resolution/30 fps preview before exiting 0.
   - Fails fast with a clear error message if a servo ID is missing or the expected camera stream cannot open.

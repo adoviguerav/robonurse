@@ -11,13 +11,11 @@ Repository engineering conventions for `robonurse`.
 
 ## Workflow
 
-- Build strictly issue by issue (`I2`, `I3`, `I4`, ...).
-- Per-issue flow:
-  1. Explain why the issue exists, proposed folder/file structure, and open design decisions.
-  2. Write `docs/specs/<issue>.md`.
-  3. Wait for explicit user approval before creating or editing code.
-  4. Implement cleanly, verify with real commands, and review diffs.
-  5. Commit with a verified, scoped Conventional Commit.
+- For unfamiliar hardware or tools, run a quick hands-on test with official commands first before writing a spec or custom code.
+- Once the workflow is clear, build issue by issue (`I2`, `I3`, `I4`, ...):
+  1. Write a short spec in `docs/specs/<issue>.md` and confirm before coding.
+  2. Implement cleanly, verify with real commands, and review diffs.
+  3. Commit with a verified, scoped Conventional Commit.
 
 ## Code Conventions
 
