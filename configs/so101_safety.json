@@ -1,0 +1,27 @@
+{
+  "max_relative_target": {
+    "shoulder_pan": 6.02,
+    "shoulder_lift": 5.0,
+    "elbow_flex": 5.49,
+    "wrist_flex": 5.0,
+    "wrist_roll": 5.0,
+    "gripper": 7.74
+  },
+  "measured_p99_delta": {
+    "shoulder_pan": 4.0334,
+    "shoulder_lift": 3.3371,
+    "elbow_flex": 3.5165,
+    "wrist_flex": 2.8976,
+    "wrist_roll": 1.3152,
+    "gripper": 5.3902
+  },
+  "measured_max_delta": {
+    "shoulder_pan": 4.8132,
+    "shoulder_lift": 3.5165,
+    "elbow_flex": 4.3956,
+    "wrist_flex": 3.2527,
+    "wrist_roll": 1.4945,
+    "gripper": 6.1947
+  },
+  "margin_factor": 1.25
+}

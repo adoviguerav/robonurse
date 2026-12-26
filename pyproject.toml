@@ -9,7 +9,7 @@ description = "Tabletop SO-101 medical-supply robot arm: MuJoCo verification, AC
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "lerobot==0.7.1",
+    "lerobot[feetech,hardware]==0.7.1",
     "mujoco==4.2.0",
     "pydantic>=2.0",
 ]
