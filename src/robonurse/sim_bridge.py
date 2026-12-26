@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Literal
 
 from pydantic import (
@@ -33,7 +34,7 @@ MUJOCO_CTRL_LIMITS_RAD: dict[str, tuple[float, float]] = {
     "gripper": (-0.17453, 1.74533),
 }
 
-_TOLERANCE_ADAPTER = TypeAdapter(FiniteFloat)
+_FINITE_FLOAT = TypeAdapter(FiniteFloat)
 _LIMIT_PAIR_ADAPTER = TypeAdapter(tuple[FiniteFloat, FiniteFloat])
 
 
@@ -77,6 +78,17 @@ class SimCalibrationMap(BaseModel):
 
 
 DEFAULT_SIM_CALIBRATION = SimCalibrationMap()
+
+
+def save_sim_calibration(calibration: SimCalibrationMap, path: Path) -> None:
+    """Persist a validated SimCalibrationMap to JSON."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(calibration.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+
+def load_sim_calibration(path: Path) -> SimCalibrationMap:
+    """Load and strictly validate a SimCalibrationMap from JSON."""
+    return SimCalibrationMap.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def lerobot_to_mujoco_rad(
@@ -133,7 +145,7 @@ def validate_mujoco_targets(
     tolerance_rad: float = 0.0,
 ) -> None:
     """Ensure every joint radian value lies within [low - tolerance_rad, high + tolerance_rad]."""
-    tol = float(_TOLERANCE_ADAPTER.validate_python(tolerance_rad, strict=True))
+    tol = float(_FINITE_FLOAT.validate_python(tolerance_rad, strict=True))
     if tol < 0.0:
         raise ValueError(f"tolerance_rad must be >= 0, got {tol}")
 
