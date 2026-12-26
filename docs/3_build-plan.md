@@ -71,7 +71,7 @@ Order: M1 (sim + hardware bring-up foundation, sim first while arm is in transit
 - **Delivers:** Validated medical kit + mat/tray setup, public single-item `LeRobotDataset` + `episode_layouts` on HF Hub, trained ACT checkpoint + bundled `norm_stats` on HF Hub, and working local Mac M5 30 Hz async runtime + raw tick/obs-to-action logger verified with real ACT rollouts.
 - **Covers:** Features 2, 3, and runtime plumbing for Feature 6 in `1_interrogate.md`.
 - **Touches:** `data-and-training`, `eval-and-runtime` in `2_system-design/design.md` (`D1`, `D4`, `D5`).
-- **Learn before:** `3.1 · Demonstration data and teleoperation` (`pending`) and `3.2 · Imitation learning` (`pending`) in private `index.md`, including private ETH HW1 (+ PyTorch fundamentals reference) and private ETH HW3 with a PyTorch comparison of **MSE vs cVAE vs Flow Matching** on HW3 ex. 1 before training ACT (solutions stay strictly in the private study repo).
+- **Learn before:** `3.1 · Demonstration data and teleoperation` (`pending`) and `3.2 · Imitation learning` (`pending`) in private `index.md` — focus on **Action Chunking, Flow Matching/Diffusion, and covariate shift/DAgger** (treat ACT as a fast ~20-min GPU baseline/smoke test, not a deep cVAE detour), plus private ETH HW1 and HW3 ex. 1 (**MSE vs cVAE vs Flow Matching**; solutions stay strictly in the private study repo).
 - **Depends on:** `M1`.
 - **Size:** M.
 
@@ -113,9 +113,9 @@ Order: M1 (sim + hardware bring-up foundation, sim first while arm is in transit
 
 ---
 
-## Later (`v2` research milestones & deferred options)
+## Later (`v2` research milestones, prioritized by 2026 real-robot impact)
 
-- **R1 · World Action Model vs VLA (`question` milestone, `Learn before: 3.4`):** Fine-tune a WAM (FastWAM, VLA-JEPA, Cosmos3 Edge, or GR00T) on the same multi-item dataset and run the exact M4 protocol against ACT and SmolVLA (`1_interrogate.md`, `learning_plan.md`).
-- **R2 · Code/VLA Router (`question` milestone, `Learn before: 2.1` if camera-to-3D is needed):** Start with a 1-day throwaway gate check (SkipVLA code check + Jev-Vision-0.8B zero-shot phase accuracy on LIBERO + literature check); if still open, run LIBERO sim experiment + real SO-101 free-space/contact hybrid demo (`1_interrogate.md`, `ideas_locas.md`).
-- **R3 · Learning from failures with RL vs more demonstrations (`question` milestone, `Learn before: 3.5, 3.6` + private ETH HW4):** Compare real-robot RL (HIL-SERL or world-model RL) against adding more demonstrations on the exact failure modes uncovered in M4 (`1_interrogate.md`, `learning_plan.md`).
+- **R1 · Post-training with Residual RL / HIL-SERL on real SO-101 (Priority #1 · `question` milestone, `Learn before: 3.5, 3.6` + private ETH HW4):** Freeze the best base policy (`SmolVLA`) and train a lightweight residual policy from real-robot failures and human interventions (HIL-SERL / Res-HIL) vs adding more teleop demonstrations on the exact failure modes uncovered in M4, targeting >95% continuous success (`1_interrogate.md`, `learning_plan.md`).
+- **R2 · Multi-frequency System 2 + System 1 & Code/VLA Router (Priority #2 · `question` milestone, `Learn before: 2.1` if camera-to-3D is needed):** Pair a slow VLM supervisor/planner (`S2`, ~1–2 Hz for subgoals and failure detection) with fast `SmolVLA` (`S1`, 30 Hz), and run the Code/VLA Router experiment (1-day throwaway gate check: SkipVLA overlap + zero-shot phase accuracy -> LIBERO sim -> real SO-101 free-space code vs contact VLA hybrid) (`1_interrogate.md`, `ideas_locas.md`).
+- **R3 · World Action Model vs VLA (Optional · `question` milestone, `Learn before: 3.4`):** Fine-tune an open lightweight WAM (FastWAM, VLA-JEPA, Cosmos3 Edge, or GR00T) on the same multi-item dataset if feasible on rented GPU and run the exact M4 protocol against ACT and SmolVLA (`1_interrogate.md`, `learning_plan.md`).
 - **C++ real-time control/inference loop (`Learn before: 5.3`):** Revisit only if M4 pooled latency measurements show Python cannot hold 30 Hz (`1_interrogate.md`, `D5`).
